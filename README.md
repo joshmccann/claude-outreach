@@ -21,13 +21,6 @@ Automating DMs is the fastest way to lose the account you built the pipeline on.
 LinkedIn is used the way it is meant to be used, for research, and the outreach happens
 on a channel where business to business contact is normal and legal.
 
-## The line this tool will not cross
-
-Australia's Spam Act 2003 allows a commercial email without express consent only when
-the address was **conspicuously published** for business contact, the message is
-**relevant to that person's role**, the sender is **identified**, and there is a working
-**opt out**. Every one of those four is enforced in code, not in documentation. Most
-countries have an equivalent, so the same four travel.
 
 Which means:
 
