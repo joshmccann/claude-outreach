@@ -14,44 +14,38 @@ You do the searching and the writing. The CLI does the compliance, the storage a
 sending. That split is deliberate: the CLI has no search that survives a bot challenge
 and no need for an API key, because you are already here.
 
-## Setting it up from scratch
+## Setting it up
 
-Work through these in order. Stop and ask the user only where marked.
-
-**1. Dependencies**
+Assume the user has never used a terminal. Do not paste config snippets at them
+and do not ask them to edit YAML. There is a wizard, tell them to run it:
 
     pip install -r requirements.txt
+    python3 -m outreach.cli setup
 
-**2. Config**
+It asks six questions, explains each one, and then actually logs in to their mail
+server so they find out about a wrong password now rather than at send time. It
+writes `config/outreach.yaml` and `.env`, both gitignored.
 
-    cp config/outreach.example.yaml config/outreach.yaml
+**The one thing that trips everyone up is the email password.** Gmail and Outlook
+reject a normal account password over SMTP. They need an app password. The wizard
+prints the exact link and steps for their provider, so point them at what it says
+rather than improvising instructions.
 
-Open `config/outreach.yaml` and fill in every field. **ASK THE USER** for:
+Then confirm:
 
-- `sender.name` and `sender.entity`, the name they actually trade under
-- `sender.postal`, a REAL postal address. This is legally required in the footer of
-  every email. A PO box is fine. Do not invent one, do not leave the placeholder,
-  and do not proceed without it.
-- `sender.reply_to`, where replies should go
-- `smtp.host` and `smtp.port` for their mail provider
+    python3 -m outreach.cli doctor
 
-Leave `unsubscribe_mode: reply` alone unless they ask. It means the footer asks
-people to reply to opt out, so there is nothing to host and nothing to run.
-
-**3. Secrets** (these go in the shell, never in a file in this repo)
-
-    export SMTP_USER=them@theirdomain.com
-    export SMTP_PASS=their-app-password
-
-Tell them to put those in `~/.zshrc`.
+That re-checks the config, the mail login and the postal address, and prints ok
+or FAIL per line. If anything says FAIL, fix that before doing anything else.
 
 **No Anthropic API key is needed.** You write the emails.
 
-**4. Confirm it works**
-
-    python3 -m pytest tests/ -q
-
-46 tests. If any fail, fix that before going further.
+If the user would rather not run the wizard, `config/outreach.example.yaml` is the
+template. In that case **ASK THEM** for their name, business name, a real postal
+address (it goes in every email, a PO box is fine, never invent one), their reply
+address and their SMTP host and port. Leave `unsubscribe_mode: reply` alone unless
+they ask, it means the footer asks people to reply to opt out so there is nothing
+to host.
 
 ## Running it
 
@@ -142,4 +136,5 @@ name swapped out, it is not personalised and it should not go.
     outreach/store.py         SQLite: leads, sends, suppression
     outreach/cli.py           every command
     n8n/                      the headless scheduled version, needs an API key
-    tests/                    46 tests, run them after any change
+    outreach/setup.py         the setup wizard and the SMTP login test
+    tests/                    57 tests, run them after any change

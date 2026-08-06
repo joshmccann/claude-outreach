@@ -19,11 +19,29 @@ from . import compose, enrich as enrich_mod, guard, research
 from .store import Store
 
 CFG = Path("config/outreach.yaml")
+ENVFILE = Path(".env")
+
+
+def load_env():
+    """Read .env into the environment. Written by `outreach setup`, gitignored.
+
+    Beginners should not have to learn what a shell profile is just to send an
+    email. Anything already set in the real environment wins.
+    """
+    if not ENVFILE.exists():
+        return
+    for line in ENVFILE.read_text().splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        k, _, v = line.partition("=")
+        os.environ.setdefault(k.strip(), v.strip())
 
 
 def cfg() -> dict:
     if not CFG.exists():
-        sys.exit("missing config/outreach.yaml, copy config/outreach.example.yaml first")
+        sys.exit("No config yet. Run this first:\n\n"
+                 "    python3 -m outreach.cli setup\n")
     return yaml.safe_load(CFG.read_text())
 
 
@@ -282,6 +300,62 @@ def cmd_send(a):
     print(f"\n{sent} sent.")
 
 
+def cmd_setup(a):
+    from .setup import run
+    run()
+
+
+def cmd_doctor(a):
+    """Check everything before the user finds out the hard way."""
+    from .setup import test_smtp
+    ok = True
+
+    def check(label, problem=None):
+        nonlocal ok
+        print(f"  {'ok  ' if not problem else 'FAIL'}  {label}")
+        if problem:
+            ok = False
+            for line in str(problem).splitlines():
+                print(f"        {line}")
+
+    print("\nChecking your setup\n")
+
+    if not CFG.exists():
+        check("config file", "No config yet. Run: python3 -m outreach.cli setup")
+        sys.exit(1)
+    c = yaml.safe_load(CFG.read_text())
+    check("config file")
+
+    s_ = c.get("sender", {})
+    missing = [k for k in ("name", "entity", "postal", "reply_to") if not s_.get(k)]
+    check("your details", f"missing from the config: {', '.join(missing)}" if missing else None)
+    check("postal address",
+          "still the placeholder. Put a real address in, it goes in every email."
+          if "PUT A REAL" in str(s_.get("postal", "")) else None)
+
+    user, pw = os.environ.get("SMTP_USER"), os.environ.get("SMTP_PASS")
+    check("mail login found",
+          "SMTP_USER or SMTP_PASS not set. Run: python3 -m outreach.cli setup"
+          if not (user and pw) else None)
+
+    if user and pw:
+        sm = c.get("smtp", {})
+        problem = test_smtp(sm.get("host", ""), int(sm.get("port", 587)), user, pw)
+        check(f"mail login works ({sm.get('host')})", problem)
+
+    if c.get("unsubscribe_mode") == "hosted":
+        check("unsubscribe endpoint",
+              "unsubscribe_mode is 'hosted' but OUTREACH_UNSUB_SECRET is not set"
+              if not os.environ.get("OUTREACH_UNSUB_SECRET") else None)
+
+    st = Store()
+    n = len(st.queued(limit=10_000))
+    print(f"\n  {n} lead(s) ready to draft, {st.unenriched()} still need an address")
+    print("\n" + ("Everything checks out. You are ready to go.\n" if ok
+                  else "Fix the FAIL lines above, then run this again.\n"))
+    sys.exit(0 if ok else 1)
+
+
 def cmd_unsub(a):
     Store().suppress(a.email)
     print(f"{a.email} suppressed, will never be contacted again")
@@ -315,6 +389,8 @@ def main():
     p = argparse.ArgumentParser(prog="outreach")
     sub = p.add_subparsers(dest="cmd", required=True)
     f = sub.add_parser("find");   f.add_argument("--icp", required=True); f.add_argument("--limit", type=int, default=20); f.set_defaults(fn=cmd_find)
+    sub.add_parser("setup").set_defaults(fn=cmd_setup)
+    sub.add_parser("doctor").set_defaults(fn=cmd_doctor)
     ad = sub.add_parser("add"); ad.add_argument("file"); ad.set_defaults(fn=cmd_add)
     e = sub.add_parser("enrich"); e.set_defaults(fn=cmd_enrich)
     d = sub.add_parser("draft");  d.add_argument("--offer", required=True); d.add_argument("--limit", type=int, default=25); d.set_defaults(fn=cmd_draft)
@@ -327,6 +403,7 @@ def main():
     u = sub.add_parser("unsub");  u.add_argument("email"); u.set_defaults(fn=cmd_unsub)
     ut = sub.add_parser("unsub-token"); ut.add_argument("token"); ut.set_defaults(fn=cmd_unsub_token)
     sv = sub.add_parser("serve-unsub"); sv.add_argument("--port", type=int, default=8723); sv.set_defaults(fn=cmd_serve)
+    load_env()
     a = p.parse_args(); a.fn(a)
 
 

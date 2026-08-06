@@ -39,12 +39,17 @@ That is deliberate and it is not configurable.
 ```bash
 git clone <this repo> && cd claude-outreach
 pip install -r requirements.txt
-cp config/outreach.example.yaml config/outreach.yaml   # then fill it in
-export SMTP_USER=you@yourdomain.com SMTP_PASS=your-app-password
+python3 -m outreach.cli setup
 ```
 
-That is everything. **No API key, no server, no domain setup.** Two env vars for
-your mail provider and you are running.
+The wizard asks six questions, then logs in to your mail server to prove the
+password works before you rely on it. Nothing else to configure.
+
+**No API key, no server, no domain.** If you want to check things later:
+
+```bash
+python3 -m outreach.cli doctor
+```
 
 ## Use
 
@@ -98,7 +103,7 @@ you are running the n8n schedule where nobody is reading the inbox.
 ## Check the guard still works
 
 ```bash
-python3 -m pytest tests/ -q      # 46 tests
+python3 -m pytest tests/ -q      # 57 tests
 python3 tests/test_guard.py      # readable: 11 leads in, 10 refused
 ```
 

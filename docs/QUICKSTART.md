@@ -1,39 +1,36 @@
-# Quickstart, 15 minutes from zero to first drafts
+# Quickstart, 10 minutes from zero to first drafts
 
-You need: a computer, Claude Code, and an email address on your own domain.
-You do NOT need: any paid API, a scraper subscription, or a LinkedIn premium account.
+You need: a computer, Claude Code, and an email address you can send from.
+You do NOT need: an API key, a server, a domain, or any paid subscription.
 
 ## 1. Get the code
 
 ```bash
-git clone <repo-url> outreach && cd outreach
+git clone <repo-url> claude-outreach && cd claude-outreach
 pip install -r requirements.txt
 ```
 
-## 2. Fill in who you are
+## 2. Run setup
 
 ```bash
-cp config/outreach.example.yaml config/outreach.yaml
+python3 -m outreach.cli setup
 ```
 
-Open it and set four things:
+Six questions. It explains each one as it goes.
 
-- `sender.name` your name
-- `sender.entity` your business name
-- `sender.postal` a REAL postal address. This is legally required in the footer. A PO box is fine.
-- `unsubscribe_base_url` a domain you control
+The only fiddly bit is the password. **Gmail and Outlook will not accept your
+normal password here.** You need an app password, which is a separate one just
+for this tool. Setup prints the exact link for your provider and waits while you
+go and get it. If you paste the wrong one it tells you straight away instead of
+silently failing later.
 
-## 3. Set your keys
+## 3. Check it
 
 ```bash
-export SMTP_USER=you@yourdomain.com
-export SMTP_PASS=your-app-password
+python3 -m outreach.cli doctor
 ```
 
-That is it. No Anthropic API key, because you are already in Claude and Claude
-writes the emails. No unsubscribe server either, the footer asks people to reply.
-
-Put those in your `~/.zshrc` so you do not retype them.
+Every line should say ok. If one says FAIL, it tells you what to do about it.
 
 ## 4. Let Claude find the people
 
