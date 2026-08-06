@@ -1,0 +1,25 @@
+# copy to config/outreach.yaml and fill in. Nothing sends until this is real.
+# config/outreach.yaml is gitignored, your details never end up in the repo.
+sender:
+  name: Your Name
+  entity: Your Business Name              # the name you actually trade under
+  postal: "PUT A REAL POSTAL ADDRESS HERE"   # legally required in the footer, a PO box is fine
+  reply_to: you@yourdomain.com
+
+# A domain you control, pointed at the unsubscribe endpoint.
+# Start it with: python3 -m outreach.cli serve-unsub
+unsubscribe_base_url: https://yourdomain.com
+
+limits:
+  max_per_day: 40         # a human sending pace, not a blast
+  max_per_domain: 1       # never two people at the same company on the same day
+
+domain_blocklist:         # your own domain, competitors, and the free mail providers
+  - yourdomain.com
+  - gmail.com
+  - hotmail.com
+  - outlook.com
+
+smtp:
+  host: smtp.yourprovider.com
+  port: 587

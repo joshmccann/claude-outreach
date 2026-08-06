@@ -1,0 +1,12 @@
+# your details and your data, never committed
+config/outreach.yaml
+outreach.db
+prospects.json
+.env
+
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+.DS_Store
