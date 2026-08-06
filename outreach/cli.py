@@ -130,8 +130,16 @@ def cmd_add(a):
 
 
 def cmd_enrich(a):
+    cfg()                      # fail early and clearly if they have not run setup
     st = Store()
     rows = st.db.execute("SELECT * FROM leads WHERE email LIKE 'pending::%'").fetchall()
+    if not rows:
+        sys.exit("Nothing to look up yet. You need some prospects first.\n\n"
+                 "Ask Claude, in this folder:\n\n"
+                 '  "Find me 20 <the kind of business you want>. Save them to\n'
+                 '   prospects.json with name, company, role, linkedin_url,\n'
+                 '   website and signal for each."\n\n'
+                 "Then run: python3 -m outreach.cli add prospects.json\n")
     ok = 0
     for r in rows:
         f = enrich_mod.enrich(r["company"], r["website"], r["name"])
@@ -147,7 +155,12 @@ def cmd_enrich(a):
                        website=r["website"], research=(notes or "")[:6000], found_on=f.source_url)
         ok += 1
         print(f"  {f.email:38} <- {f.source_type}")
-    print(f"\n{ok} addresses found on published pages. Next: outreach draft")
+    if not ok:
+        print("\nNo published addresses found for any of them. That happens when the\n"
+              "businesses do not put an address on their site. Try a different set.")
+    else:
+        print(f"\n{ok} address(es) found. Next:\n\n"
+              '  python3 -m outreach.cli brief --offer "<what you sell>"\n')
 
 
 def _passing(st, gc):
