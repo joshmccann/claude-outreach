@@ -26,13 +26,12 @@ Open it and set four things:
 ## 3. Set your keys
 
 ```bash
-export OUTREACH_UNSUB_SECRET=$(openssl rand -hex 32)
 export SMTP_USER=you@yourdomain.com
 export SMTP_PASS=your-app-password
 ```
 
-No Anthropic API key. You are already in Claude, so Claude writes the emails.
-A key is only needed for headless scheduled runs, see the n8n section of the README.
+That is it. No Anthropic API key, because you are already in Claude and Claude
+writes the emails. No unsubscribe server either, the footer asks people to reply.
 
 Put those in your `~/.zshrc` so you do not retype them.
 
@@ -65,22 +64,15 @@ python3 -m outreach.cli load-drafts drafts.json
 python3 -m outreach.cli review
 ```
 
-## 6. Start the unsubscribe endpoint. Do not skip this one.
+## 6. When someone asks to be left alone
 
-Every email you send carries an unsubscribe link. Something has to answer it or
-the opt out is fake, and a fake opt out is the thing that actually gets you fined.
+The footer asks them to reply. When one does:
 
 ```bash
-python3 -m outreach.cli serve-unsub --port 8723
+python3 -m outreach.cli unsub them@company.com
 ```
 
-Leave it running, and point `unsubscribe_base_url` from your config at it so that
-`https://yourdomain.com/u/<token>` reaches this process. Any reverse proxy does
-this. Check it works by opening one of the links from `outreach review` in a
-browser before you send anything.
-
-It handles a person clicking the link, and it handles the silent one click opt out
-that Gmail and Yahoo now require from bulk senders.
+That is permanent. The guard refuses them at draft and again at send, forever.
 
 ## 7. Read every single one, then send
 

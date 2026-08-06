@@ -26,14 +26,15 @@ on a channel where business to business contact is normal and legal.
 Australia's Spam Act 2003 allows a commercial email without express consent only when
 the address was **conspicuously published** for business contact, the message is
 **relevant to that person's role**, the sender is **identified**, and there is a working
-**unsubscribe**. Every one of those four is enforced in code, not in documentation.
+**opt out**. Every one of those four is enforced in code, not in documentation. Most
+countries have an equivalent, so the same four travel.
 
 Which means:
 
 - Addresses are only taken from pages the business publishes: contact, team, about, footer
 - Guessing `first.last@company.com` is rejected, a guessed address was never published
 - Every lead stores the URL its address came from, that is your evidence
-- Every email carries your name, your business, a real postal address and a one click opt out
+- Every email carries your name, your business, a postal address and a way to opt out
 - Opt outs are permanent and checked again at send time
 - 40 sends a day, one person per company per day
 
@@ -46,13 +47,11 @@ That is deliberate and it is not configurable.
 git clone <this repo> && cd claude-outreach
 pip install -r requirements.txt
 cp config/outreach.example.yaml config/outreach.yaml   # then fill it in
-export OUTREACH_UNSUB_SECRET=$(openssl rand -hex 32)
 export SMTP_USER=you@yourdomain.com SMTP_PASS=your-app-password
 ```
 
-That is everything. **No Anthropic API key required.** One is only needed if you
-run this headless on a schedule, where there is no Claude session to write the
-copy. See the n8n section.
+That is everything. **No API key, no server, no domain setup.** Two env vars for
+your mail provider and you are running.
 
 ## Use
 
@@ -77,7 +76,6 @@ the emails to `drafts.json`, then:
 ```bash
 python3 -m outreach.cli load-drafts drafts.json
 python3 -m outreach.cli review                       # read every single one
-python3 -m outreach.cli serve-unsub                  # leave running, answers opt outs
 python3 -m outreach.cli send   --approve
 ```
 
@@ -89,21 +87,31 @@ written by anything at all still cannot go out non compliant.
 
 `send` without `--approve` exits and does nothing. That is on purpose.
 
-**Do not skip `serve-unsub`.** Every email carries an unsubscribe link. If nothing
-answers it, the opt out is fake, and a fake opt out is the thing that actually gets
-you in trouble. It handles both a person clicking and the silent one click opt out
-that Gmail and Yahoo now require from bulk senders.
+## Opting people out
+
+By default the footer says "reply with 'no thanks'". When someone does:
+
+```bash
+python3 -m outreach.cli unsub them@company.com
+```
+
+They are on the suppression list permanently and the guard refuses them at both
+draft and send from then on. Nothing to host.
+
+If you would rather have a real unsubscribe link, set `unsubscribe_mode: hosted`
+in the config and run `serve-unsub` behind a domain you control. Worth it only if
+you are running the n8n schedule where nobody is reading the inbox.
 
 ## Check the guard still works
 
 ```bash
-python3 -m pytest tests/ -q      # 44 tests
+python3 -m pytest tests/ -q      # 46 tests
 python3 tests/test_guard.py      # readable: 11 leads in, 10 refused
 ```
 
-The suite covers the compliance guard, the address extractor, the draft footer,
-the no key draft path and the full unsubscribe loop. If `test_guard.py` ever stops refusing 10 of 11, stop
-sending and find out why.
+The suite covers the compliance guard, the address extractor, the draft footer, the
+no key draft path and the opt out loop. If `test_guard.py` ever stops refusing 10 of
+11, stop sending and find out why.
 
 ## What to expect on a real run
 

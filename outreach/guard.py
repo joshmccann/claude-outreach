@@ -60,7 +60,11 @@ class GuardConfig:
     sender_entity: str           # the legal/business name
     sender_postal: str           # a real postal address, required by CAN-SPAM
     reply_to: str
-    unsubscribe_secret: str
+    unsubscribe_secret: str = ""
+    # "reply"  = the footer asks them to reply, nothing to host. This is the default.
+    # "hosted" = a real link, needs serve-unsub running behind your domain. Use this
+    #            for the n8n schedule where nobody is reading the inbox.
+    unsubscribe_mode: str = "reply"
     max_per_day: int = 40
     max_per_domain: int = 1
     suppression: set[str] = field(default_factory=set)
@@ -83,14 +87,20 @@ def unsubscribe_url(email: str, cfg: GuardConfig, base: str) -> str:
     return f"{base.rstrip('/')}/u/{unsubscribe_token(email, cfg.unsubscribe_secret)}"
 
 
-def required_footer(cfg: GuardConfig, unsub: str) -> str:
-    """Sender identification + one click opt out. Both legally required."""
-    return (
-        f"\n\n--\n{cfg.sender_name}, {cfg.sender_entity}\n"
-        f"{cfg.sender_postal}\n"
-        f"You received this because your address is published on your company website. "
-        f"Not interested? Unsubscribe here and I will not contact you again: {unsub}"
-    )
+def required_footer(cfg: GuardConfig, unsub: str = "") -> str:
+    """Who sent this, and how to make it stop.
+
+    Two modes. "reply" needs nothing hosted, which is why it is the default: the
+    opt out is a reply, and `outreach unsub <address>` puts them on the suppression
+    list permanently. "hosted" puts a real link in, for when nobody is reading the
+    inbox and something has to handle it automatically.
+    """
+    head = (f"\n\n--\n{cfg.sender_name}, {cfg.sender_entity}\n"
+            f"{cfg.sender_postal}\n"
+            f"You received this because your address is published on your company website. ")
+    if cfg.unsubscribe_mode == "hosted" and unsub:
+        return head + f"Not interested? Unsubscribe here and I will not contact you again: {unsub}"
+    return head + "Not interested? Reply with 'no thanks' and I will not contact you again."
 
 
 def check(lead: Lead, cfg: GuardConfig, sent_today: int, domains_today: dict[str, int]) -> None:

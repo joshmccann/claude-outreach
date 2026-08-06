@@ -95,5 +95,7 @@ BODY:
     body = out.split("BODY:", 1)[1].strip() if "BODY:" in out else ""
     if not subject or len(body) < 40:
         return None
-    body += required_footer(cfg, unsubscribe_url(lead.email, cfg, unsub_base))
+    link = (unsubscribe_url(lead.email, cfg, unsub_base)
+            if cfg.unsubscribe_mode == "hosted" and unsub_base else "")
+    body += required_footer(cfg, link)
     return Draft(subject=subject, body=body)

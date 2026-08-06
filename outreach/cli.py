@@ -27,11 +27,22 @@ def cfg() -> dict:
     return yaml.safe_load(CFG.read_text())
 
 
+def unsub_link(email: str, c: dict, gc: guard.GuardConfig) -> str:
+    """The hosted opt out link, or empty when we are using reply based opt out."""
+    if gc.unsubscribe_mode != "hosted":
+        return ""
+    if not gc.unsubscribe_secret:
+        sys.exit("unsubscribe_mode is 'hosted' but OUTREACH_UNSUB_SECRET is not set")
+    return guard.unsubscribe_url(email, gc, c["unsubscribe_base_url"])
+
+
 def guard_cfg(c: dict, st: Store) -> guard.GuardConfig:
     s = c["sender"]
     return guard.GuardConfig(
         sender_name=s["name"], sender_entity=s["entity"], sender_postal=s["postal"],
-        reply_to=s["reply_to"], unsubscribe_secret=os.environ["OUTREACH_UNSUB_SECRET"],
+        reply_to=s["reply_to"],
+        unsubscribe_mode=c.get("unsubscribe_mode", "reply"),
+        unsubscribe_secret=os.environ.get("OUTREACH_UNSUB_SECRET", ""),
         max_per_day=c["limits"]["max_per_day"],
         max_per_domain=c["limits"]["max_per_domain"],
         suppression=st.suppression(),
@@ -185,8 +196,7 @@ def cmd_load_drafts(a):
         if len(body) < 40 or not d.get("subject"):
             print(f"  skip  {lead.email:34} draft is empty or has no subject")
             continue
-        body += guard.required_footer(
-            gc, guard.unsubscribe_url(lead.email, gc, c["unsubscribe_base_url"]))
+        body += guard.required_footer(gc, unsub_link(lead.email, c, gc))
         st.record(lead.email, d["subject"], body, "draft", guard.consent_record(lead))
         made += 1
         print(f"  draft {lead.email:34} {d['subject']}")
@@ -207,7 +217,7 @@ def cmd_draft(a):
     for lead, r in list(_passing(st, gc))[:a.limit]:
         try:
             d = compose.draft(lead, r["research"] or r["relevance"], a.offer, gc,
-                              c["unsubscribe_base_url"], key)
+                              c.get("unsubscribe_base_url", ""), key)
         except compose.ApiError as e:
             sys.exit(f"\n{e}\n\nNothing was drafted. Fix that and run this again.")
         if not d:
@@ -259,9 +269,11 @@ def cmd_send(a):
             m = EmailMessage()
             m["From"] = f"{gc.sender_name} <{user}>"
             m["To"] = r["email"]; m["Reply-To"] = gc.reply_to; m["Subject"] = r["subject"]
-            m["List-Unsubscribe"] = f"<{guard.unsubscribe_url(r['email'], gc, c['unsubscribe_base_url'])}>"
+            link = unsub_link(r["email"], c, gc)
+            if link:
+                m["List-Unsubscribe"] = f"<{link}>"
             # RFC 8058. Gmail and Yahoo require one click opt out from bulk senders.
-            m["List-Unsubscribe-Post"] = "List-Unsubscribe=One-Click"
+                m["List-Unsubscribe-Post"] = "List-Unsubscribe=One-Click"
             m.set_content(r["body"])
             s.send_message(m)
             st.db.execute("UPDATE sends SET status='sent' WHERE id=?", (r["id"],))
@@ -295,7 +307,7 @@ def cmd_serve(a):
     from http.server import HTTPServer
     Handler.secret = os.environ["OUTREACH_UNSUB_SECRET"]
     print(f"unsubscribe endpoint on :{a.port}")
-    print(f"point {cfg()['unsubscribe_base_url']}/u/ at this before sending anything")
+    print(f"point {cfg().get('unsubscribe_base_url', '<your domain>')}/u/ at this")
     HTTPServer(("0.0.0.0", a.port), Handler).serve_forever()
 
 

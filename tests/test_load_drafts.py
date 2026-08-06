@@ -81,6 +81,15 @@ def test_the_tool_appends_the_footer_even_though_claude_did_not(project):
     assert "Test Sender" in body
     assert "Test Business" in body
     assert "PO Box 000, Your City" in body
+    assert "Reply with 'no thanks'" in body, "reply based opt out is the default"
+
+
+def test_hosted_mode_swaps_the_reply_line_for_a_real_link(project):
+    Path("config/outreach.yaml").write_text(
+        CONFIG + "\nunsubscribe_mode: hosted\n")
+    st = load([{"email": GOOD, "subject": "hi",
+                "body": "Your contact page says quotes take three days. Worth fixing."}])
+    body = sent_rows(st)[0]["body"]
     token = unsubscribe_token(GOOD, "test-secret")
     assert f"https://yourdomain.com/u/{token}" in body
 

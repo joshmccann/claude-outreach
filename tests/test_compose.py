@@ -65,10 +65,20 @@ def test_every_draft_carries_the_required_sender_identification(monkeypatch):
     assert "PO Box 000, Your City" in d.body, "postal address is legally required"
 
 
-def test_every_draft_carries_a_working_unsubscribe_link(monkeypatch):
+def test_by_default_the_opt_out_is_a_reply_with_nothing_to_host(monkeypatch):
     d = make(monkeypatch, GOOD)
-    token = unsubscribe_token(LEAD.email, CFG.unsubscribe_secret)
-    assert f"https://yourdomain.com/u/{token}" in d.body
+    assert "Reply with 'no thanks'" in d.body
+    assert "http" not in d.body.split("\n--\n", 1)[1], "reply mode must not put a link in"
+
+
+def test_hosted_mode_puts_a_real_link_in(monkeypatch):
+    CFG.unsubscribe_mode = "hosted"
+    try:
+        d = make(monkeypatch, GOOD)
+        token = unsubscribe_token(LEAD.email, CFG.unsubscribe_secret)
+        assert f"https://yourdomain.com/u/{token}" in d.body
+    finally:
+        CFG.unsubscribe_mode = "reply"
 
 
 def test_the_unsubscribe_link_never_exposes_the_address(monkeypatch):

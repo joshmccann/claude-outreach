@@ -3,12 +3,16 @@
 sender:
   name: Your Name
   entity: Your Business Name              # the name you actually trade under
-  postal: "PUT A REAL POSTAL ADDRESS HERE"   # legally required in the footer, a PO box is fine
+  postal: "PUT A REAL POSTAL ADDRESS HERE"   # goes in the footer, a PO box is fine
   reply_to: you@yourdomain.com
 
-# A domain you control, pointed at the unsubscribe endpoint.
-# Start it with: python3 -m outreach.cli serve-unsub
-unsubscribe_base_url: https://yourdomain.com
+# "reply"  = the footer asks them to reply to opt out. Nothing to host, nothing to
+#            run. This is the default and it is what you want.
+# "hosted" = a real unsubscribe link. Needs `serve-unsub` running behind a domain
+#            you control. Only worth it for the n8n schedule, where nobody is
+#            reading the inbox.
+unsubscribe_mode: reply
+# unsubscribe_base_url: https://yourdomain.com    # only needed for hosted mode
 
 limits:
   max_per_day: 40         # a human sending pace, not a blast

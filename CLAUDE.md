@@ -33,34 +33,25 @@ Open `config/outreach.yaml` and fill in every field. **ASK THE USER** for:
   every email. A PO box is fine. Do not invent one, do not leave the placeholder,
   and do not proceed without it.
 - `sender.reply_to`, where replies should go
-- `unsubscribe_base_url`, a domain they control
 - `smtp.host` and `smtp.port` for their mail provider
+
+Leave `unsubscribe_mode: reply` alone unless they ask. It means the footer asks
+people to reply to opt out, so there is nothing to host and nothing to run.
 
 **3. Secrets** (these go in the shell, never in a file in this repo)
 
-    export OUTREACH_UNSUB_SECRET=$(openssl rand -hex 32)
     export SMTP_USER=them@theirdomain.com
     export SMTP_PASS=their-app-password
 
-Tell them to put those in `~/.zshrc`. `OUTREACH_UNSUB_SECRET` must never change once
-they have sent anything, because it is what makes every already-sent unsubscribe link
-work. If they lose it, every outstanding opt-out link breaks.
+Tell them to put those in `~/.zshrc`.
 
 **No Anthropic API key is needed.** You write the emails.
 
-**4. The unsubscribe endpoint**
-
-    python3 -m outreach.cli serve-unsub
-
-This has to be reachable at `<unsubscribe_base_url>/u/<token>` before anything sends.
-Any reverse proxy does it. If the user cannot host it yet, they cannot send yet. Say
-so plainly rather than letting them send with a dead opt-out link.
-
-**5. Confirm it works**
+**4. Confirm it works**
 
     python3 -m pytest tests/ -q
 
-44 tests. If any fail, fix that before going further.
+46 tests. If any fail, fix that before going further.
 
 ## Running it
 
@@ -151,4 +142,4 @@ name swapped out, it is not personalised and it should not go.
     outreach/store.py         SQLite: leads, sends, suppression
     outreach/cli.py           every command
     n8n/                      the headless scheduled version, needs an API key
-    tests/                    44 tests, run them after any change
+    tests/                    46 tests, run them after any change
