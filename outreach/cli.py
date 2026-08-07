@@ -12,7 +12,7 @@
 """
 from __future__ import annotations
 
-import argparse, os, sys, yaml
+import argparse, pathlib, os, sys, yaml
 from pathlib import Path
 
 from . import compose, enrich as enrich_mod, guard, research
@@ -242,7 +242,7 @@ def cmd_draft(a):
         sys.exit("ANTHROPIC_API_KEY is not set.\n\n"
                  "You probably do not need it. Use the no key path instead:\n"
                  "  python3 -m outreach.cli brief --offer \"...\"\n\n"
-                 "This command exists for headless runs (n8n at 9am) where there is\n"
+                 "This command exists for headless runs where there is\n"
                  "no Claude session to write the copy.")
     made = 0
     for lead, r in list(_passing(st, gc))[:a.limit]:
@@ -271,11 +271,60 @@ def cmd_review(a):
     print("Nothing has been sent. Run: outreach send --approve")
 
 
+def _build_message(r, gc, c, from_addr):
+    """The exact message that goes out, headers and all. Shared by both modes."""
+    from email.message import EmailMessage
+    m = EmailMessage()
+    m["From"] = f"{gc.sender_name} <{from_addr}>"
+    m["To"] = r["email"]; m["Reply-To"] = gc.reply_to; m["Subject"] = r["subject"]
+    link = unsub_link(r["email"], c, gc)
+    if link:
+        m["List-Unsubscribe"] = f"<{link}>"
+        # RFC 8058. Gmail and Yahoo require one click opt out from bulk senders.
+        m["List-Unsubscribe-Post"] = "List-Unsubscribe=One-Click"
+    m.set_content(r["body"])
+    return m
+
+
+def cmd_send_draft_mode(a):
+    """No SMTP. Guard still runs, then each approved email is written to outbox/ as a
+    .eml so the headers survive. The user sends them from their own client."""
+    st, c = Store(), cfg()
+    gc = guard_cfg(c, st)
+    from_addr = c.get("from_address") or gc.reply_to
+    out = pathlib.Path("outbox"); out.mkdir(exist_ok=True)
+    rows = st.db.execute("SELECT * FROM sends WHERE status='draft'").fetchall()
+    done = 0
+    for r in rows:
+        lead_row = st.db.execute("SELECT * FROM leads WHERE email=?", (r["email"],)).fetchone()
+        lead = guard.Lead(name=lead_row["name"], company=lead_row["company"],
+                          role=lead_row["role"], email=lead_row["email"],
+                          email_source=lead_row["email_source"],
+                          email_source_url=lead_row["email_source_url"],
+                          relevance_note=lead_row["relevance"])
+        try:
+            guard.check(lead, gc, st.sent_today(), st.domains_today())
+        except guard.Rejected as e:
+            print(f"  blocked {r['email']}: {e}")
+            st.db.execute("UPDATE sends SET status='blocked' WHERE id=?", (r["id"],))
+            st.db.commit()
+            continue
+        m = _build_message(r, gc, c, from_addr)
+        path = out / f"{r['email'].replace('@', '_at_')}.eml"
+        path.write_text(str(m))
+        st.db.execute("UPDATE sends SET status='exported' WHERE id=?", (r["id"],))
+        st.db.commit(); done += 1
+        print(f"  wrote {path}")
+    print(f"\n{done} written to outbox/. Open them in your mail client and send.")
+    print("These count against your daily cap, because they are about to go out.")
+
+
 def cmd_send(a):
     if not a.approve:
         sys.exit("refusing to send without --approve")
+    if cfg().get("delivery_mode", "smtp") == "draft":
+        return cmd_send_draft_mode(a)
     import smtplib
-    from email.message import EmailMessage
     st, c = Store(), cfg()
     gc = guard_cfg(c, st)
     host, port = c["smtp"]["host"], c["smtp"]["port"]
@@ -297,15 +346,7 @@ def cmd_send(a):
                 print(f"  blocked {r['email']}: {e}")
                 st.db.execute("UPDATE sends SET status='blocked' WHERE id=?", (r["id"],))
                 continue
-            m = EmailMessage()
-            m["From"] = f"{gc.sender_name} <{user}>"
-            m["To"] = r["email"]; m["Reply-To"] = gc.reply_to; m["Subject"] = r["subject"]
-            link = unsub_link(r["email"], c, gc)
-            if link:
-                m["List-Unsubscribe"] = f"<{link}>"
-            # RFC 8058. Gmail and Yahoo require one click opt out from bulk senders.
-                m["List-Unsubscribe-Post"] = "List-Unsubscribe=One-Click"
-            m.set_content(r["body"])
+            m = _build_message(r, gc, c, user)
             s.send_message(m)
             st.db.execute("UPDATE sends SET status='sent' WHERE id=?", (r["id"],))
             st.db.commit(); sent += 1
@@ -378,7 +419,7 @@ def cmd_unsub_token(a):
     """Opt someone out from the token in their unsubscribe link.
 
     The link never contains an address, only an HMAC of one, so this resolves it
-    back against the people we have actually emailed. This is what the n8n
+    back against the people we have actually emailed. This is what the hosted
     webhook calls.
     """
     from .unsubscribe import unsubscribe

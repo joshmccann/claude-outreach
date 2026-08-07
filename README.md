@@ -96,9 +96,16 @@ python3 -m outreach.cli unsub them@company.com
 They are on the suppression list permanently and the guard refuses them at both
 draft and send from then on. Nothing to host.
 
-If you would rather have a real unsubscribe link, set `unsubscribe_mode: hosted`
-in the config and run `serve-unsub` behind a domain you control. Worth it only if
-you are running the n8n schedule where nobody is reading the inbox.
+If you would rather have a real one click unsubscribe link, set
+`unsubscribe_mode: hosted` in the config and run `serve-unsub` behind a domain you
+control. That endpoint has to stay up, because every email points at it.
+
+## If you would rather not give it your mail password
+
+Set `delivery_mode: draft` in the config. The tool then sends nothing itself. Every
+approved email is written to `outbox/` as a `.eml`, headers and all, and you open them
+in your own mail client and hit send. The guard runs exactly as it does in send mode and
+those emails still count against your daily cap, because they are about to go out.
 
 ## Check the guard still works
 
@@ -118,18 +125,6 @@ are allowed to take it from. The rest get skipped. That is correct behaviour, no
 bug. A live run against five Sydney trade and ecommerce businesses found three, and
 correctly refused a `sample@gmail.com` that was sitting in a contact form placeholder.
 
-## Running it on a schedule with n8n
-
-`n8n/outreach-workflow.json` imports straight into n8n. It runs find, enrich and draft
-every weekday at 9am, then **emails you every draft and waits**. Nothing sends until you
-reply APPROVE. It also exposes the unsubscribe webhook so opt outs suppress instantly.
-
-The human approval step is the whole point. Take it out and you have built a spam cannon.
-
-**This is the only path that needs `ANTHROPIC_API_KEY`.** At 9am with nobody at the
-keyboard there is no Claude session to write the copy, so `draft` calls the API
-directly instead. Sitting at your desk, use `brief` and `load-drafts` and skip the
-key entirely.
 
 ## How the read layer works
 
@@ -139,7 +134,7 @@ means reordering a list, not rewriting callers.
 ```
 read:   direct fetch  ->  r.jina.ai
 search: Claude's own web search   (primary, no key)
-        Brave API                 (headless/n8n, free tier, needs BRAVE_API_KEY)
+        Brave API                 (optional fallback, needs BRAVE_API_KEY)
         DuckDuckGo html           (last resort, usually bot challenged)
 ```
 
@@ -153,8 +148,8 @@ blocked it. So search happens one of two ways:
 - **Normal use:** Claude does the searching, because Claude already has web search. It
   writes the prospects to JSON and you run `outreach add prospects.json`. No key, nothing
   to block.
-- **Headless use (n8n at 9am with nobody watching):** set `BRAVE_API_KEY`. Brave's free
-  tier is 2,000 queries a month, which is far more than 40 sends a day needs.
+- **Fallback:** set `BRAVE_API_KEY` if you ever want the CLI to search on its own.
+  You do not need it for normal use, because Claude does the searching.
 
 Requests are throttled to one every 1.5 seconds either way.
 

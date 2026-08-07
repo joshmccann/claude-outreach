@@ -42,13 +42,13 @@ class Store:
         return {r[0] for r in self.db.execute("SELECT email FROM suppression")}
 
     def sent_today(self) -> int:
-        return self.db.execute("SELECT COUNT(*) FROM sends WHERE sent_on=? AND status='sent'",
+        return self.db.execute("SELECT COUNT(*) FROM sends WHERE sent_on=? AND status IN ('sent','exported')",
                                (date.today().isoformat(),)).fetchone()[0]
 
     def domains_today(self) -> dict:
         rows = self.db.execute(
             "SELECT l.domain, COUNT(*) FROM sends s JOIN leads l ON l.email=s.email "
-            "WHERE s.sent_on=? AND s.status='sent' GROUP BY l.domain",
+            "WHERE s.sent_on=? AND s.status IN ('sent','exported') GROUP BY l.domain",
             (date.today().isoformat(),))
         return {r[0]: r[1] for r in rows}
 

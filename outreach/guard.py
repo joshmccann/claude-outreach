@@ -63,7 +63,7 @@ class GuardConfig:
     unsubscribe_secret: str = ""
     # "reply"  = the footer asks them to reply, nothing to host. This is the default.
     # "hosted" = a real link, needs serve-unsub running behind your domain. Use this
-    #            for the n8n schedule where nobody is reading the inbox.
+    #            when you want a real one click unsubscribe link.
     unsubscribe_mode: str = "reply"
     max_per_day: int = 40
     max_per_domain: int = 1

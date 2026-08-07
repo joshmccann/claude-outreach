@@ -8,11 +8,21 @@ sender:
 
 # "reply"  = the footer asks them to reply to opt out. Nothing to host, nothing to
 #            run. This is the default and it is what you want.
-# "hosted" = a real unsubscribe link. Needs `serve-unsub` running behind a domain
-#            you control. Only worth it for the n8n schedule, where nobody is
-#            reading the inbox.
+# "hosted" = a real one click unsubscribe link. Needs `serve-unsub` running behind
+#            a domain you control, and that endpoint has to stay up, because every
+#            email you send points at it.
 unsubscribe_mode: reply
 # unsubscribe_base_url: https://yourdomain.com    # only needed for hosted mode
+
+# How the email actually leaves.
+# "smtp"  = the tool sends it. Needs the smtp block below and an app password.
+#           This is the default.
+# "draft" = the tool sends nothing. Every approved email is written to outbox/ as
+#           a .eml file with all its headers intact, and you send them from your
+#           own mail client. No password, no SMTP setup. The guard still runs and
+#           these still count against your daily cap, because they are about to go out.
+delivery_mode: smtp
+# from_address: you@yourdomain.com    # draft mode only, who the .eml is From
 
 limits:
   max_per_day: 40         # a human sending pace, not a blast

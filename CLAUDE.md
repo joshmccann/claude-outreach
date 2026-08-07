@@ -131,10 +131,9 @@ name swapped out, it is not personalised and it should not go.
 
     outreach/guard.py         the compliance gate, nothing sends without passing it
     outreach/enrich.py        address discovery, published sources only
-    outreach/compose.py       the drafting prompt and rules, and the API path for n8n
+    outreach/compose.py       the drafting prompt and rules
     outreach/unsubscribe.py   the opt-out endpoint
     outreach/store.py         SQLite: leads, sends, suppression
     outreach/cli.py           every command
-    n8n/                      the headless scheduled version, needs an API key
     outreach/setup.py         the setup wizard and the SMTP login test
     tests/                    57 tests, run them after any change
